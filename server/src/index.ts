@@ -3,6 +3,7 @@ import cors from 'cors';
 import authRoutes from './routes/auth';
 import repairRoutes from './routes/repairs';
 import adminRoutes from './routes/admin';
+import notificationRoutes from './routes/notifications';
 import { authMiddleware, adminMiddleware, AuthRequest } from './middleware/auth';
 
 // Run seed on startup
@@ -27,6 +28,7 @@ app.use('/api/auth', (req, res, next) => {
 
 // Protected routes - require auth
 app.use('/api/repairs', authMiddleware as express.RequestHandler, repairRoutes);
+app.use('/api/notifications', authMiddleware as express.RequestHandler, notificationRoutes);
 app.use('/api/admin', authMiddleware as express.RequestHandler, adminMiddleware as express.RequestHandler, adminRoutes);
 
 // Health check

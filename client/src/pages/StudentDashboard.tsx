@@ -20,10 +20,30 @@ interface Repair {
   updated_at: string;
 }
 
+interface Notification {
+  id: number;
+  title: string;
+  content: string;
+  building: string | null;
+  type: string;
+  admin_name: string;
+  created_at: string;
+  is_read: number;
+  read_at: string | null;
+}
+
 const statusMap: Record<string, { label: string; color: string; bg: string }> = {
   pending: { label: '待受理', color: '#faad14', bg: '#fffbe6' },
   processing: { label: '处理中', color: '#1890ff', bg: '#e6f7ff' },
   resolved: { label: '已修好', color: '#52c41a', bg: '#f6ffed' },
+};
+
+const notificationTypeMap: Record<string, { label: string; color: string; bg: string }> = {
+  general: { label: '通用通知', color: '#1890ff', bg: '#e6f7ff' },
+  water: { label: '停水通知', color: '#13c2c2', bg: '#e6fffb' },
+  electricity: { label: '停电通知', color: '#faad14', bg: '#fffbe6' },
+  maintenance: { label: '维修通知', color: '#722ed1', bg: '#f9f0ff' },
+  other: { label: '其他通知', color: '#666', bg: '#f5f5f5' },
 };
 
 const styles: Record<string, React.CSSProperties> = {
@@ -133,16 +153,116 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: '13px',
     color: '#faad14',
   },
+  sectionTitle: {
+    fontSize: '18px',
+    fontWeight: 700,
+    color: '#333',
+    marginBottom: '16px',
+    marginTop: '8px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+  },
+  sectionBadge: {
+    background: '#ff4d4f',
+    color: '#fff',
+    fontSize: '12px',
+    padding: '2px 8px',
+    borderRadius: '10px',
+    fontWeight: 500,
+  },
+  notificationCard: {
+    background: '#fff',
+    borderRadius: '10px',
+    padding: '16px 20px',
+    marginBottom: '10px',
+    cursor: 'pointer',
+    transition: 'box-shadow 0.2s',
+    border: '1px solid #f0f0f0',
+    position: 'relative' as const,
+  },
+  notificationCardUnread: {
+    background: '#fff',
+    borderLeft: '4px solid #1890ff',
+  },
+  notificationCardRead: {
+    background: '#fafafa',
+  },
+  notificationHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: '8px',
+  },
+  notificationTitle: {
+    fontSize: '15px',
+    fontWeight: 600,
+    color: '#333',
+    flex: 1,
+  },
+  notificationTitleUnread: {
+    fontWeight: 700,
+  },
+  notificationType: {
+    display: 'inline-block',
+    padding: '2px 8px',
+    borderRadius: '10px',
+    fontSize: '11px',
+    fontWeight: 500,
+    marginLeft: '8px',
+    whiteSpace: 'nowrap' as const,
+  },
+  notificationMeta: {
+    display: 'flex',
+    gap: '12px',
+    fontSize: '12px',
+    color: '#999',
+    marginBottom: '6px',
+  },
+  notificationDesc: {
+    fontSize: '13px',
+    color: '#666',
+    lineHeight: '1.5',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    display: '-webkit-box',
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: 'vertical',
+  },
+  notificationEmpty: {
+    background: '#fff',
+    borderRadius: '12px',
+    padding: '40px 20px',
+    textAlign: 'center' as const,
+    color: '#999',
+  },
+  notificationList: {
+    marginBottom: '32px',
+  },
+  unreadDot: {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    background: '#ff4d4f',
+    display: 'inline-block',
+    marginRight: '8px',
+    flexShrink: 0,
+    marginTop: '6px',
+  },
 };
 
 export default function StudentDashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [repairs, setRepairs] = useState<Repair[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [notifLoading, setNotifLoading] = useState(true);
 
   useEffect(() => {
     fetchRepairs();
+    fetchNotifications();
   }, []);
 
   const fetchRepairs = async () => {
@@ -153,6 +273,18 @@ export default function StudentDashboard() {
       // silently fail
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchNotifications = async () => {
+    try {
+      const res = await api.get('/notifications');
+      setNotifications(res.data.notifications);
+      setUnreadCount(res.data.unreadCount);
+    } catch {
+      // silently fail
+    } finally {
+      setNotifLoading(false);
     }
   };
 
@@ -171,6 +303,64 @@ export default function StudentDashboard() {
       </div>
 
       <div style={styles.content}>
+        <div style={styles.notificationList}>
+          <h2 style={styles.sectionTitle}>
+            楼栋通知
+            {unreadCount > 0 && (
+              <span style={styles.sectionBadge}>{unreadCount} 条未读</span>
+            )}
+          </h2>
+
+          {notifLoading ? (
+            <div style={{ ...styles.notificationEmpty, color: '#1890ff' }}>加载中...</div>
+          ) : notifications.length === 0 ? (
+            <div style={styles.notificationEmpty}>
+              <div style={{ fontSize: '32px', marginBottom: '8px' }}>📢</div>
+              <div>暂无通知</div>
+            </div>
+          ) : (
+            notifications.map((notification) => {
+              const isUnread = !notification.is_read;
+              return (
+                <div
+                  key={notification.id}
+                  style={{
+                    ...styles.notificationCard,
+                    ...(isUnread ? styles.notificationCardUnread : styles.notificationCardRead),
+                  }}
+                  onClick={() => navigate(`/notification/${notification.id}`)}
+                  onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.boxShadow = '0 4px 12px rgba(0,0,0,0.1)'; }}
+                  onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.boxShadow = 'none'; }}
+                >
+                  <div style={styles.notificationHeader}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', flex: 1 }}>
+                      {isUnread && <span style={styles.unreadDot}></span>}
+                      <span style={{ ...styles.notificationTitle, ...(isUnread ? styles.notificationTitleUnread : {}) }}>
+                        {notification.title}
+                      </span>
+                    </div>
+                    <span
+                      style={{
+                        ...styles.notificationType,
+                        color: notificationTypeMap[notification.type]?.color || '#666',
+                        background: notificationTypeMap[notification.type]?.bg || '#f5f5f5',
+                      }}
+                    >
+                      {notificationTypeMap[notification.type]?.label || '通知'}
+                    </span>
+                  </div>
+                  <div style={styles.notificationMeta}>
+                    <span>{notification.created_at}</span>
+                    {notification.building && <span>{notification.building}</span>}
+                    <span>发布人：{notification.admin_name}</span>
+                  </div>
+                  <div style={styles.notificationDesc}>{notification.content}</div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
         <h2 style={styles.pageTitle}>我的报修</h2>
         <Link to="/submit" style={{ textDecoration: 'none' }}>
           <div style={styles.submitBtn}>

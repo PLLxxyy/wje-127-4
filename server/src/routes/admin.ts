@@ -125,4 +125,76 @@ router.get('/stats', (_req: AuthRequest, res: Response) => {
   }
 });
 
+// POST /api/admin/notifications - 发布通知
+router.post('/notifications', (req: AuthRequest, res: Response) => {
+  try {
+    const { title, content, building, type } = req.body;
+
+    if (!title || !content) {
+      res.status(400).json({ error: '标题和内容不能为空' });
+      return;
+    }
+
+    const stmt = db.prepare(
+      'INSERT INTO notifications (title, content, building, type, admin_id) VALUES (?, ?, ?, ?, ?)'
+    );
+    const result = stmt.run(title, content, building || null, type || 'general', req.userId);
+
+    const notification = db.prepare('SELECT * FROM notifications WHERE id = ?').get(result.lastInsertRowid) as Record<string, unknown>;
+
+    res.status(201).json({ notification });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : '发布通知失败';
+    res.status(500).json({ error: message });
+  }
+});
+
+// GET /api/admin/notifications - 获取通知列表
+router.get('/notifications', (req: AuthRequest, res: Response) => {
+  try {
+    const { building } = req.query;
+    let sql = `
+      SELECT n.*, u.name as admin_name 
+      FROM notifications n 
+      JOIN users u ON n.admin_id = u.id 
+      WHERE 1=1
+    `;
+    const params: unknown[] = [];
+
+    if (building && building !== 'all') {
+      sql += ' AND (n.building = ? OR n.building IS NULL)';
+      params.push(building);
+    }
+
+    sql += ' ORDER BY n.created_at DESC';
+
+    const notifications = db.prepare(sql).all(...params) as Record<string, unknown>[];
+
+    res.json({ notifications });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : '获取通知列表失败';
+    res.status(500).json({ error: message });
+  }
+});
+
+// DELETE /api/admin/notifications/:id - 删除通知
+router.delete('/notifications/:id', (req: AuthRequest, res: Response) => {
+  try {
+    const notification = db.prepare('SELECT * FROM notifications WHERE id = ?').get(req.params.id) as Record<string, unknown> | undefined;
+
+    if (!notification) {
+      res.status(404).json({ error: '通知不存在' });
+      return;
+    }
+
+    db.prepare('DELETE FROM notification_reads WHERE notification_id = ?').run(req.params.id);
+    db.prepare('DELETE FROM notifications WHERE id = ?').run(req.params.id);
+
+    res.json({ success: true });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : '删除通知失败';
+    res.status(500).json({ error: message });
+  }
+});
+
 export default router;

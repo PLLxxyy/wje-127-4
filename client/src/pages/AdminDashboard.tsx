@@ -22,10 +22,29 @@ interface Repair {
   student_phone: string | null;
 }
 
+interface Notification {
+  id: number;
+  title: string;
+  content: string;
+  building: string | null;
+  type: string;
+  admin_id: number;
+  admin_name: string;
+  created_at: string;
+}
+
 const statusMap: Record<string, { label: string; color: string; bg: string }> = {
   pending: { label: '待受理', color: '#faad14', bg: '#fffbe6' },
   processing: { label: '处理中', color: '#1890ff', bg: '#e6f7ff' },
   resolved: { label: '已修好', color: '#52c41a', bg: '#f6ffed' },
+};
+
+const notificationTypeMap: Record<string, { label: string; color: string; bg: string }> = {
+  general: { label: '通用通知', color: '#1890ff', bg: '#e6f7ff' },
+  water: { label: '停水通知', color: '#13c2c2', bg: '#e6fffb' },
+  electricity: { label: '停电通知', color: '#faad14', bg: '#fffbe6' },
+  maintenance: { label: '维修通知', color: '#722ed1', bg: '#f9f0ff' },
+  other: { label: '其他通知', color: '#666', bg: '#f5f5f5' },
 };
 
 const styles: Record<string, React.CSSProperties> = {
@@ -169,21 +188,175 @@ const styles: Record<string, React.CSSProperties> = {
     background: '#f5f5f5',
     color: '#666',
   },
+  formCard: {
+    background: '#fff',
+    borderRadius: '12px',
+    padding: '24px',
+    marginBottom: '20px',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+  },
+  formTitle: {
+    fontSize: '16px',
+    fontWeight: 600,
+    color: '#333',
+    marginBottom: '16px',
+  },
+  formItem: {
+    marginBottom: '16px',
+  },
+  formLabel: {
+    display: 'block',
+    fontSize: '14px',
+    color: '#333',
+    marginBottom: '8px',
+    fontWeight: 500,
+  },
+  formInput: {
+    width: '100%',
+    padding: '10px 14px',
+    border: '1px solid #d9d9d9',
+    borderRadius: '8px',
+    fontSize: '14px',
+    outline: 'none',
+    boxSizing: 'border-box' as const,
+    transition: 'border-color 0.2s',
+  },
+  formTextarea: {
+    width: '100%',
+    padding: '10px 14px',
+    border: '1px solid #d9d9d9',
+    borderRadius: '8px',
+    fontSize: '14px',
+    outline: 'none',
+    boxSizing: 'border-box' as const,
+    minHeight: '100px',
+    resize: 'vertical' as const,
+    fontFamily: 'inherit',
+  },
+  formRow: {
+    display: 'flex',
+    gap: '16px',
+  },
+  formSelect: {
+    padding: '10px 14px',
+    border: '1px solid #d9d9d9',
+    borderRadius: '8px',
+    fontSize: '14px',
+    outline: 'none',
+    background: '#fff',
+  },
+  submitBtn: {
+    background: '#1890ff',
+    color: '#fff',
+    border: 'none',
+    borderRadius: '8px',
+    padding: '10px 28px',
+    fontSize: '14px',
+    fontWeight: 600,
+    cursor: 'pointer',
+    transition: 'background 0.2s',
+  },
+  notifCard: {
+    background: '#fff',
+    borderRadius: '10px',
+    padding: '16px 20px',
+    marginBottom: '10px',
+    border: '1px solid #f0f0f0',
+    position: 'relative' as const,
+  },
+  notifHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: '8px',
+  },
+  notifTitle: {
+    fontSize: '15px',
+    fontWeight: 600,
+    color: '#333',
+  },
+  notifType: {
+    display: 'inline-block',
+    padding: '2px 8px',
+    borderRadius: '10px',
+    fontSize: '11px',
+    fontWeight: 500,
+    marginLeft: '8px',
+  },
+  notifMeta: {
+    display: 'flex',
+    gap: '12px',
+    fontSize: '12px',
+    color: '#999',
+    marginBottom: '8px',
+    flexWrap: 'wrap' as const,
+  },
+  notifContent: {
+    fontSize: '13px',
+    color: '#666',
+    lineHeight: '1.6',
+    marginBottom: '10px',
+  },
+  notifActions: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: '8px',
+  },
+  deleteBtn: {
+    background: 'transparent',
+    color: '#ff4d4f',
+    border: '1px solid #ffccc7',
+    borderRadius: '6px',
+    padding: '4px 12px',
+    fontSize: '12px',
+    cursor: 'pointer',
+  },
+  sectionHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '16px',
+  },
+  sectionTitle: {
+    fontSize: '18px',
+    fontWeight: 700,
+    color: '#333',
+  },
 };
 
 const buildings = ['全部楼栋', '1号楼', '2号楼', '3号楼', '4号楼', '5号楼'];
+const notificationTypes = [
+  { value: 'general', label: '通用通知' },
+  { value: 'water', label: '停水通知' },
+  { value: 'electricity', label: '停电通知' },
+  { value: 'maintenance', label: '维修通知' },
+  { value: 'other', label: '其他通知' },
+];
 
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<'repairs' | 'notifications'>('repairs');
   const [repairs, setRepairs] = useState<Repair[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
   const [buildingFilter, setBuildingFilter] = useState('all');
 
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [notifLoading, setNotifLoading] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newContent, setNewContent] = useState('');
+  const [newType, setNewType] = useState('general');
+  const [newBuilding, setNewBuilding] = useState('all');
+  const [notifBuildingFilter, setNotifBuildingFilter] = useState('all');
+
   useEffect(() => {
-    fetchRepairs();
-  }, [statusFilter, buildingFilter]);
+    if (activeTab === 'repairs') {
+      fetchRepairs();
+    } else {
+      fetchNotifications();
+    }
+  }, [activeTab, statusFilter, buildingFilter, notifBuildingFilter]);
 
   const fetchRepairs = async () => {
     setLoading(true);
@@ -197,6 +370,59 @@ export default function AdminDashboard() {
       // silently fail
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchNotifications = async () => {
+    setNotifLoading(true);
+    try {
+      const params: Record<string, string> = {};
+      if (notifBuildingFilter !== 'all') params.building = notifBuildingFilter;
+      const res = await api.get('/admin/notifications', { params });
+      setNotifications(res.data.notifications);
+    } catch {
+      // silently fail
+    } finally {
+      setNotifLoading(false);
+    }
+  };
+
+  const handlePublish = async () => {
+    if (!newTitle.trim() || !newContent.trim()) {
+      alert('请填写标题和内容');
+      return;
+    }
+
+    try {
+      const res = await api.post('/admin/notifications', {
+        title: newTitle.trim(),
+        content: newContent.trim(),
+        type: newType,
+        building: newBuilding === 'all' ? null : newBuilding,
+      });
+      if (res.data.notification) {
+        setNewTitle('');
+        setNewContent('');
+        setNewType('general');
+        setNewBuilding('all');
+        fetchNotifications();
+        alert('发布成功');
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : '发布失败';
+      alert(message);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm('确定要删除这条通知吗？')) return;
+
+    try {
+      await api.delete(`/admin/notifications/${id}`);
+      fetchNotifications();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : '删除失败';
+      alert(message);
     }
   };
 
@@ -214,9 +440,18 @@ export default function AdminDashboard() {
       <div style={styles.header}>
         <div style={styles.logo}>宿舍报修 - 管理后台</div>
         <div style={styles.nav}>
-          <Link to="/admin" style={{ textDecoration: 'none' }}>
-            <button style={{ ...styles.navLink, ...styles.navLinkActive }}>报修管理</button>
-          </Link>
+          <button
+            style={{ ...styles.navLink, ...(activeTab === 'repairs' ? styles.navLinkActive : {}) }}
+            onClick={() => setActiveTab('repairs')}
+          >
+            报修管理
+          </button>
+          <button
+            style={{ ...styles.navLink, ...(activeTab === 'notifications' ? styles.navLinkActive : {}) }}
+            onClick={() => setActiveTab('notifications')}
+          >
+            通知管理
+          </button>
           <Link to="/admin/stats" style={{ textDecoration: 'none' }}>
             <button style={styles.navLink}>数据统计</button>
           </Link>
@@ -228,7 +463,9 @@ export default function AdminDashboard() {
       </div>
 
       <div style={styles.content}>
-        <h2 style={styles.pageTitle}>报修管理</h2>
+        {activeTab === 'repairs' ? (
+          <>
+            <h2 style={styles.pageTitle}>报修管理</h2>
 
         <div style={styles.filters}>
           {(['all', 'pending', 'processing', 'resolved'] as const).map((s) => {
@@ -310,6 +547,116 @@ export default function AdminDashboard() {
               <div style={styles.cardDesc}>{repair.description}</div>
             </div>
           ))
+        )}
+          </>
+        ) : (
+          <>
+            <div style={styles.formCard}>
+              <div style={styles.formTitle}>发布通知</div>
+              <div style={styles.formItem}>
+                <label style={styles.formLabel}>标题</label>
+                <input
+                  style={styles.formInput}
+                  placeholder="请输入通知标题"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                />
+              </div>
+              <div style={styles.formRow}>
+                <div style={{ ...styles.formItem, flex: 1 }}>
+                  <label style={styles.formLabel}>通知类型</label>
+                  <select
+                    style={{ ...styles.formSelect, width: '100%' }}
+                    value={newType}
+                    onChange={(e) => setNewType(e.target.value)}
+                  >
+                    {notificationTypes.map((t) => (
+                      <option key={t.value} value={t.value}>{t.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div style={{ ...styles.formItem, flex: 1 }}>
+                  <label style={styles.formLabel}>适用楼栋</label>
+                  <select
+                    style={{ ...styles.formSelect, width: '100%' }}
+                    value={newBuilding}
+                    onChange={(e) => setNewBuilding(e.target.value)}
+                  >
+                    {buildings.map((b) => (
+                      <option key={b} value={b === '全部楼栋' ? 'all' : b}>{b}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div style={styles.formItem}>
+                <label style={styles.formLabel}>内容</label>
+                <textarea
+                  style={styles.formTextarea}
+                  placeholder="请输入通知内容"
+                  value={newContent}
+                  onChange={(e) => setNewContent(e.target.value)}
+                />
+              </div>
+              <button style={styles.submitBtn} onClick={handlePublish}>
+                发布通知
+              </button>
+            </div>
+
+            <div style={styles.sectionHeader}>
+              <h2 style={styles.sectionTitle}>通知列表</h2>
+              <select
+                style={styles.select}
+                value={notifBuildingFilter}
+                onChange={(e) => setNotifBuildingFilter(e.target.value)}
+              >
+                {buildings.map((b) => (
+                  <option key={b} value={b === '全部楼栋' ? 'all' : b}>{b}</option>
+                ))}
+              </select>
+            </div>
+
+            {notifLoading ? (
+              <div style={{ ...styles.emptyBox, color: '#1890ff' }}>加载中...</div>
+            ) : notifications.length === 0 ? (
+              <div style={styles.emptyBox}>
+                <div style={{ fontSize: '36px', marginBottom: '12px' }}>📢</div>
+                <div>暂无通知</div>
+              </div>
+            ) : (
+              notifications.map((notification) => (
+                <div key={notification.id} style={styles.notifCard}>
+                  <div style={styles.notifHeader}>
+                    <div>
+                      <span style={styles.notifTitle}>{notification.title}</span>
+                      <span
+                        style={{
+                          ...styles.notifType,
+                          color: notificationTypeMap[notification.type]?.color || '#666',
+                          background: notificationTypeMap[notification.type]?.bg || '#f5f5f5',
+                        }}
+                      >
+                        {notificationTypeMap[notification.type]?.label || '通知'}
+                      </span>
+                    </div>
+                  </div>
+                  <div style={styles.notifMeta}>
+                    <span>发布时间：{notification.created_at}</span>
+                    <span>发布人：{notification.admin_name}</span>
+                    {notification.building && <span>楼栋：{notification.building}</span>}
+                  </div>
+                  <div style={styles.notifContent}>{notification.content}</div>
+                  <div style={styles.notifActions}>
+                    <button
+                      style={styles.deleteBtn}
+                      onClick={() => handleDelete(notification.id)}
+                    >
+                      删除
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </>
         )}
       </div>
     </div>

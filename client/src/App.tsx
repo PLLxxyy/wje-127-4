@@ -4,6 +4,7 @@ import Register from './pages/Register';
 import StudentDashboard from './pages/StudentDashboard';
 import SubmitRepair from './pages/SubmitRepair';
 import RepairDetail from './pages/RepairDetail';
+import NotificationDetail from './pages/NotificationDetail';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminRepairDetail from './pages/AdminRepairDetail';
 import AdminStats from './pages/AdminStats';
@@ -91,6 +92,7 @@ function AppRoutes() {
       <Route path="/" element={<ProtectedRoute role="student"><StudentDashboard /></ProtectedRoute>} />
       <Route path="/submit" element={<ProtectedRoute role="student"><SubmitRepair /></ProtectedRoute>} />
       <Route path="/repair/:id" element={<ProtectedRoute role="student"><RepairDetail /></ProtectedRoute>} />
+      <Route path="/notification/:id" element={<ProtectedRoute role="student"><NotificationDetail /></ProtectedRoute>} />
 
       {/* Admin routes */}
       <Route path="/admin" element={<ProtectedRoute role="admin"><AdminDashboard /></ProtectedRoute>} />

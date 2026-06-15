@@ -46,6 +46,27 @@ db.exec(`
     updated_at TEXT DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (student_id) REFERENCES users(id)
   );
+
+  CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    building TEXT,
+    type TEXT NOT NULL DEFAULT 'general' CHECK(type IN ('general', 'water', 'electricity', 'maintenance', 'other')),
+    admin_id INTEGER NOT NULL,
+    created_at TEXT DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (admin_id) REFERENCES users(id)
+  );
+
+  CREATE TABLE IF NOT EXISTS notification_reads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    notification_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    read_at TEXT DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (notification_id) REFERENCES notifications(id),
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    UNIQUE(notification_id, user_id)
+  );
 `);
 
 export default db;
